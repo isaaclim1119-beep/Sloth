@@ -308,11 +308,11 @@ body {
         </div>
         <div class="jackpot-box minor">
             <div class="jackpot-title">🟢 MINOR 🟢</div>
-            <div class="jackpot-amt" id="jackpot-minor">RM 250.00</div>
+            <div class="jackpot-amt" id="jackpot-minor">RM 500.00</div>
         </div>
         <div class="jackpot-box mini">
             <div class="jackpot-title">🟡 MINI 🟡</div>
-            <div class="jackpot-amt" id="jackpot-mini">RM 50.00</div>
+            <div class="jackpot-amt" id="jackpot-mini">RM 150.00</div>
         </div>
     </div>
 
@@ -460,8 +460,8 @@ const betLevels = [1.00, 2.50, 5.00, 10.00, 20.00, 50.00];
 let jackpots = {
     grand: 50000.00,
     major: 12500.00,
-    minor: 250.00,
-    mini: 50.00
+    minor: 500.00,
+    mini: 150.00
 };
 
 // 常规老虎机图案
@@ -509,8 +509,8 @@ function adjustBet(direction) {
 
 // 核心概率函数：生成单个符号
 // 🔥 痛点 3 改进：将常规出球率从原先的 0.11 翻倍提升至 0.22 极大增加进入 Hold & Spin 几率！
-function getRandomSymbol(forceSphereChance = 0.22) {
-    const bet = betLevels[currentBetIndex];
+function getRandomSymbol(forceSphereChance = 0.15) {
+const bet = betLevels[currentBetIndex];
     if (Math.random() < forceSphereChance) {
         let rand = Math.random();
         let display = "";
@@ -606,7 +606,7 @@ function animateReel(col, maxTicks, onStopCallback) {
                 reelEl.appendChild(createSymbolNode(matrix[col][row]));
             } else {
                 // 特殊红利模式中，未解锁格子的金球掉落概率设为 25% 增加刺激感
-                let tempSym = getRandomSymbol(isHoldSpinMode ? 0.25 : 0.22);
+                let tempSym = getRandomSymbol(isHoldSpinMode ? 0.25 : 0.15);
                 reelEl.appendChild(createSymbolNode(tempSym));
             }
         }
@@ -782,8 +782,8 @@ function endHoldSpinFeature(isGrandJackpotSplit = false) {
    常规消除赢钱与弹窗动画
 ======================================================== */
 function calculateNormalWinnings() {
-    if (Math.random() < 0.35) {
-        let winAmt = betLevels[currentBetIndex] * (Math.random() * 3 + 0.5);
+    if (Math.random() < 0.55) {
+        let winAmt = betLevels[currentBetIndex] * (Math.random() * 3 + 0.8);
         winAmt = parseFloat(winAmt.toFixed(2));
         balance += winAmt;
         document.getElementById("stat-win").innerText = "RM " + winAmt.toFixed(2);
