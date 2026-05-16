@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>⚡ Lightning Cash Slot ⚡</title>
+
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="LightningSlot">
+<meta name="mobile-web-app-capable" content="yes">
+
+<style>
+* { box-sizing: border-box; }
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #0d0121;
+    background: radial-gradient(circle, #1a023a 0%, #050010 100%);
+    margin: 0;
+    padding: 10px;
+    color: #fff;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.game-container {
+    width: 100%;
+    max-width: 540px;
+    background: #110022;
+    border: 3px solid #ffaa00;
+    border-radius: 20px;
+    padding: 15px;
+    box-shadow: 0 0 30px rgba(255, 170, 0, 0.4), inset 0 0 20px rgba(0, 0, 0, 0.8);
+    position: relative;
+}
+
+/* ⚡ 顶部四大奖池 (Jackpots) ⚡ */
+.jackpot-container {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+.jackpot-box {
+    background: #000;
+    border: 2px solid #3a0066;
+    border-radius: 8px;
+    text-align: center;
+    padding: 6px 4px;
+    position: relative;
+    overflow: hidden;
+}
+.jackpot-box::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, transparent, #ff00ff, transparent);
+}
+.jackpot-box.grand { border-color: #ff0055; grid-column: span 2; background: linear-gradient(180deg, #200008, #000); }
+.jackpot-box.major { border-color: #ffaa00; grid-column: span 2; background: linear-gradient(180deg, #201500, #000); }
+.jackpot-box.minor { border-color: #00ccff; }
+.jackpot-box.mini { border-color: #00ff66; }
+
+.jackpot-title {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+}
+.grand .jackpot-title { color: #ff0055; font-size: 14px; text-shadow: 0 0 8px #ff0055; }
+.major .jackpot-title { color: #ffaa00; font-size: 13px; text-shadow: 0 0 8px #ffaa00; }
+.minor .jackpot-title { color: #00ccff; }
+.mini .jackpot-title { color: #00ff66; }
+
+.jackpot-amt {
+    font-size: 16px;
+    font-weight: bold;
+    font-family: monospace, sans-serif;
+    color: #fff;
+    margin-top: 2px;
+}
+.grand .jackpot-amt { font-size: 22px; color: #fffb00; }
+.major .jackpot-amt { font-size: 19px; color: #fffb00; }
+
+/* 🎰 5x3 老虎机主体滚轮 🎰 */
+.slot-machine {
+    background: #05000a;
+    border: 4px solid #4d0099;
+    border-radius: 12px;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 4px;
+    padding: 6px;
+    overflow: hidden;
+    position: relative;
+    box-shadow: inset 0 0 20px rgba(0,0,0,0.9);
+}
+
+.reel {
+    display: grid;
+    grid-template-rows: repeat(3, 85px);
+    gap: 4px;
+}
+
+.symbol {
+    background: linear-gradient(135deg, #220044 0%, #110026 100%);
+    border: 1px solid #330066;
+    border-radius: 8px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    font-size: 28px;
+    font-weight: bold;
+    position: relative;
+    transition: transform 0.1s ease-in-out, background 0.3s;
+    user-select: none;
+}
+
+/* 🪙 核心：闪电金球样式 (Lightning Cash Sphere) 🪙 */
+.symbol.sphere {
+    background: radial-gradient(circle, #ffea00 0%, #ff6a00 60%, #992200 100%);
+    border: 2px solid #ffea00;
+    box-shadow: 0 0 15px #ffaa00, inset 0 0 10px #ffffff;
+    animation: pulse 1.2s infinite alternate;
+    z-index: 2;
+}
+.sphere-val {
+    font-size: 11px;
+    font-weight: 900;
+    color: #ffffff;
+    text-shadow: 1px 1px 3px #000, -1px -1px 3px #000;
+    margin-top: 2px;
+    font-family: Arial, sans-serif;
+    text-align: center;
+}
+.sphere-jackpot {
+    font-size: 10px;
+    background: #000;
+    padding: 1px 4px;
+    border-radius: 4px;
+    border: 1px solid #fff;
+    font-weight: bold;
+}
+
+@keyframes pulse {
+    0% { transform: scale(1); box-shadow: 0 0 10px #ffaa00; }
+    100% { transform: scale(1.04); box-shadow: 0 0 20px #ffea00, 0 0 30px #ff5500; }
+}
+
+/* ⚡ Hold & Spin 特殊环节全屏震撼动效遮罩 ⚡ */
+.hold-spin-overlay {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(23, 0, 51, 0.85);
+    border-radius: 16px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    z-index: 10;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.4s ease;
+    border: 3px solid #ff00ff;
+}
+.hold-spin-overlay.active {
+    opacity: 1;
+    pointer-events: auto;
+}
+.hs-title {
+    font-size: 32px;
+    font-weight: 900;
+    color: #fffb00;
+    text-shadow: 0 0 20px #ff00ff, 0 0 10px #ffaa00;
+    margin-bottom: 5px;
+    animation: blink 0.6s infinite alternate;
+    text-align: center;
+}
+.hs-subtitle {
+    font-size: 16px;
+    color: #00ffff;
+    font-weight: bold;
+    margin-bottom: 20px;
+}
+
+@keyframes blink {
+    0% { opacity: 0.4; transform: scale(0.95); }
+    100% { opacity: 1; transform: scale(1.05); }
+}
+
+/* 底部状态操控仪表盘 */
+.dashboard {
+    margin-top: 15px;
+    background: #0a0015;
+    border: 2px solid #330066;
+    border-radius: 12px;
+    padding: 12px;
+}
+
+.stats-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+.stat-field {
+    background: #16002c;
+    border: 1px solid #4d0099;
+    border-radius: 8px;
+    padding: 8px;
+    flex: 1;
+    text-align: center;
+}
+.lbl { font-size: 11px; color: #a855f7; text-transform: uppercase; font-weight: 600; }
+.val { font-size: 16px; font-weight: bold; color: #00ffcc; margin-top: 2px; font-family: monospace; }
+
+/* 按钮与加减注 */
+.controls-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+.bet-btn {
+    background: #220044;
+    border: 1px solid #7c3aed;
+    color: white;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    font-size: 18px;
+    font-weight: bold;
+    cursor: pointer;
+}
+.bet-btn:active { background: #4c1d95; }
+
+.spin-btn {
+    flex-grow: 1;
+    background: linear-gradient(180deg, #ffaa00 0%, #d97706 100%);
+    border: 2px solid #fff;
+    color: #000;
+    font-size: 20px;
+    font-weight: 900;
+    padding: 12px;
+    border-radius: 14px;
+    cursor: pointer;
+    box-shadow: 0 4px 15px rgba(217, 119, 6, 0.4);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+.spin-btn:disabled {
+    background: #374151;
+    color: #9ca3af;
+    border-color: #4b5563;
+    box-shadow: none;
+    cursor: not-allowed;
+}
+
+/* Hold & Spin 次数顶部提示横幅 */
+.respin-banner {
+    background: linear-gradient(90deg, #ff00ff, #3b82f6);
+    padding: 8px;
+    border-radius: 8px;
+    text-align: center;
+    font-weight: bold;
+    font-size: 15px;
+    margin-bottom: 10px;
+    display: none;
+    box-shadow: 0 0 15px rgba(255, 0, 255, 0.5);
+}
+
+/* 赢钱庆祝弹窗 */
+.win-popup {
+    position: absolute;
+    top: 40%; left: 50%;
+    transform: translate(-50%, -50%) scale(0);
+    background: rgba(0, 0, 0, 0.95);
+    border: 3px solid #fffb00;
+    border-radius: 16px;
+    padding: 20px;
+    text-align: center;
+    z-index: 100;
+    pointer-events: none;
+    transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    width: 80%;
+}
+.win-popup.active { transform: translate(-50%, -50%) scale(1); }
+.win-popup h2 { color: #ffaa00; margin: 0 0 8px 0; font-size: 24px; text-shadow: 0 0 10px #ffaa00; }
+.win-popup p { font-size: 28px; font-weight: bold; color: #fffb00; margin: 0; font-family: monospace; }
+</style>
+</head>
+<body>
+
+<div class="game-container">
+    <div class="jackpot-container">
+        <div class="jackpot-box grand">
+            <div class="jackpot-title">⚡ GRAND ⚡</div>
+            <div class="jackpot-amt" id="jackpot-grand">RM 50,000.00</div>
+        </div>
+        <div class="jackpot-box major">
+            <div class="jackpot-title">🔵 MAJOR 🔵</div>
+            <div class="jackpot-amt" id="jackpot-major">RM 12,500.00</div>
+        </div>
+        <div class="jackpot-box minor">
+            <div class="jackpot-title">🟢 MINOR 🟢</div>
+            <div class="jackpot-amt" id="jackpot-minor">RM 250.00</div>
+        </div>
+        <div class="jackpot-box mini">
+            <div class="jackpot-title">🟡 MINI 🟡</div>
+            <div class="jackpot-amt" id="jackpot-mini">RM 50.00</div>
+        </div>
+    </div>
+
+    <div class="respin-banner" id="respinBanner">
+        ⚡ LIGHTNING HOLD & SPIN: <span id="respinCount">3</span> SPINS LEFT!
+    </div>
+
+    <div class="slot-machine" id="slotMachine">
+        <div class="reel" id="reel-0"></div>
+        <div class="reel" id="reel-1"></div>
+        <div class="reel" id="reel-2"></div>
+        <div class="reel" id="reel-3"></div>
+        <div class="reel" id="reel-4"></div>
+        
+        <div class="hold-spin-overlay" id="holdSpinOverlay">
+            <div class="hs-title">⚡ LIGHTNING LINK ⚡</div>
+            <div class="hs-subtitle">HOLD & SPIN FEATURE TRIGGERED!</div>
+        </div>
+    </div>
+
+    <div class="dashboard">
+        <div class="stats-row">
+            <div class="stat-field">
+                <div class="lbl">Balance (余额)</div>
+                <div class="val" id="stat-balance">RM 5,000.00</div>
+            </div>
+            <div class="stat-field">
+                <div class="lbl">Total Bet (总注)</div>
+                <div class="val" id="stat-bet">RM 5.00</div>
+            </div>
+            <div class="stat-field">
+                <div class="lbl">Win (赢得)</div>
+                <div class="val" id="stat-win">RM 0.00</div>
+            </div>
+        </div>
+
+        <div class="controls-row">
+            <button class="bet-btn" onclick="adjustBet(-1)">-</button>
+            <button class="bet-btn" onclick="adjustBet(1)">+</button>
+            <button class="spin-btn" id="spinBtn" onclick="pressSpin()">SPIN</button>
+        </div>
+    </div>
+
+    <div class="win-popup" id="winPopup">
+        <h2 id="winPopupTitle">🏆 BIG WIN! 🏆</h2>
+        <p id="winPopupAmt">RM 0.00</p>
+    </div>
+</div>
+
+<script>
+// --- 基础账目、下注额度配置 ---
+let balance = 5000.00;
+let currentBetIndex = 2;
+const betLevels = [1.00, 2.50, 5.00, 10.00, 20.00, 50.00];
+
+// 模拟彩金池初值
+let jackpots = {
+    grand: 50000.00,
+    major: 12500.00,
+    minor: 250.00,
+    mini: 50.00
+};
+
+// 常规老虎机图案
+const standardSymbols = ['🍒', '🍋', '🔔', '💎', '7️⃣', '🦁', '👑', '🃏'];
+
+// 运行中核心逻辑状态机
+let isSpinning = false;
+let isHoldSpinMode = false;
+let respinRemaining = 0;
+let previousSphereCount = 0;
+let matrix = Array(5).fill(null).map(() => Array(3).fill(null)); // 5x3 符号网格数据
+
+document.addEventListener("DOMContentLoaded", () => {
+    updateUI();
+    generateInitialMatrix();
+    // 模拟赌场环境下，顶部的 Grand 和 Major 彩金不停在微小跳动递增的效果
+    setInterval(tickJackpots, 2500);
+});
+
+function updateUI() {
+    document.getElementById("stat-balance").innerText = "RM " + balance.toFixed(2);
+    document.getElementById("stat-bet").innerText = "RM " + betLevels[currentBetIndex].toFixed(2);
+    
+    document.getElementById("jackpot-grand").innerText = "RM " + jackpots.grand.toLocaleString('en-US', {minimumFractionDigits: 2});
+    document.getElementById("jackpot-major").innerText = "RM " + jackpots.major.toLocaleString('en-US', {minimumFractionDigits: 2});
+    document.getElementById("jackpot-minor").innerText = "RM " + jackpots.minor.toLocaleString('en-US', {minimumFractionDigits: 2});
+    document.getElementById("jackpot-mini").innerText = "RM " + jackpots.mini.toLocaleString('en-US', {minimumFractionDigits: 2});
+}
+
+function tickJackpots() {
+    if (!isSpinning) {
+        jackpots.grand += Math.random() * 0.38;
+        jackpots.major += Math.random() * 0.12;
+        updateUI();
+    }
+}
+
+function adjustBet(direction) {
+    if (isSpinning || isHoldSpinMode) return;
+    currentBetIndex += direction;
+    if (currentBetIndex < 0) currentBetIndex = 0;
+    if (currentBetIndex >= betLevels.length) currentBetIndex = betLevels.length - 1;
+    updateUI();
+}
+
+// 核心概率函数：生成单个符号
+function getRandomSymbol(forceSphereChance = 0.11) {
+    const bet = betLevels[currentBetIndex];
+    // 根据设定的概率决定是否在这个格子上掉落“闪电球”
+    if (Math.random() < forceSphereChance) {
+        let rand = Math.random();
+        let display = "";
+        let amt = 0;
+        
+        if (rand < 0.01) { // 1% 极低概率球里开出 Minor 奖池
+            display = "<span class='sphere-jackpot' style='color:#00ccff;'>MINOR</span>";
+            amt = jackpots.minor;
+        } else if (rand < 0.05) { // 4% 概率开出 Mini 奖池
+            display = "<span class='sphere-jackpot' style='color:#00ff66;'>MINI</span>";
+            amt = jackpots.mini;
+        } else {
+            // 普通现金分配倍数：主注的 1, 2, 3, 5, 10, 20 或 50 倍
+            let multipliers = [1, 2, 3, 5, 10, 20, 50];
+            let mult = multipliers[Math.floor(Math.random() * multipliers.length)];
+            amt = bet * mult;
+            display = "RM " + amt.toFixed(2);
+        }
+        return { type: 'sphere', visual: '⚡', amt: amt, text: display };
+    } else {
+        return { type: 'normal', visual: standardSymbols[Math.floor(Math.random() * standardSymbols.length)], amt: 0, text: "" };
+    }
+}
+
+// 页面首次渲染的静态初始盘面
+function generateInitialMatrix() {
+    for (let col = 0; col < 5; col++) {
+        const reelEl = document.getElementById(`reel-${col}`);
+        reelEl.innerHTML = "";
+        for (let row = 0; row < 3; row++) {
+            let sym = getRandomSymbol(0.04); // 初始降低出球率，干净点
+            matrix[col][row] = sym;
+            reelEl.appendChild(createSymbolNode(sym));
+        }
+    }
+}
+
+function createSymbolNode(sym) {
+    const div = document.createElement("div");
+    div.className = "symbol" + (sym.type === 'sphere' ? ' sphere' : '');
+    if (sym.type === 'sphere') {
+        div.innerHTML = `<div>${sym.visual}</div><div class='sphere-val'>${sym.text}</div>`;
+    } else {
+        div.innerText = sym.visual;
+    }
+    return div;
+}
+
+/* ========================================================
+   🎰 旋转操控 与 滚轮滚动模拟 🎰
+======================================================== */
+window.pressSpin = function() {
+    if (isSpinning) return;
+    
+    const bet = betLevels[currentBetIndex];
+    if (balance < bet && !isHoldSpinMode) {
+        alert("Balance insufficient! 余额不足，请刷新页面重新充值！");
+        return;
+    }
+
+    // 如果不是免费再旋转模式，正常扣除本金
+    if (!isHoldSpinMode) {
+        balance -= bet;
+        document.getElementById("stat-win").innerText = "RM 0.00";
+        updateUI();
+    }
+
+    isSpinning = true;
+    document.getElementById("spinBtn").disabled = true;
+
+    // 逐轴开启滚动高频刷新效果（实现阶梯式停轮的效果）
+    let spinDuration = 1000;
+    for (let col = 0; col < 5; col++) {
+        setTimeout(() => {
+            animateReel(col);
+        }, col * 120); 
+    }
+
+    // 所有人停机，开始执行逻辑评估
+    setTimeout(() => {
+        stopAndEvaluate();
+    }, spinDuration + 600);
+};
+
+function animateReel(col) {
+    const reelEl = document.getElementById(`reel-${col}`);
+    let ticks = 0;
+    let interval = setInterval(() => {
+        reelEl.innerHTML = "";
+        for (let row = 0; row < 3; row++) {
+            // 🔥 精髓所在：如果是 Hold & Spin 模式，已经锁定的金球原地不动，绝对不参加滚动！
+            if (isHoldSpinMode && matrix[col][row] && matrix[col][row].type === 'sphere') {
+                reelEl.appendChild(createSymbolNode(matrix[col][row]));
+            } else {
+                // 如果是 Hold 环节，为了爽快感，大幅提升未解锁格子的金球掉落概率（25%）
+                let tempSym = getRandomSymbol(isHoldSpinMode ? 0.25 : 0.12);
+                reelEl.appendChild(createSymbolNode(tempSym));
+            }
+        }
+        ticks++;
+        if (ticks > 12) clearInterval(interval);
+    }, 60);
+}
+
+// 滚轮完全停稳，开始数格子结算
+function stopAndEvaluate() {
+    let sphereCount = 0;
+
+    for (let col = 0; col < 5; col++) {
+        const reelEl = document.getElementById(`reel-${col}`);
+        const currentNodes = reelEl.children;
+        
+        for (let row = 0; row < 3; row++) {
+            if (isHoldSpinMode && matrix[col][row] && matrix[col][row].type === 'sphere') {
+                continue; // 原有锁定球跳过
+            }
+            
+            let node = currentNodes[row];
+            let isNodeSphere = node.classList.contains('sphere');
+            if (isNodeSphere) {
+                // 将动画中的临时金球对象数据固化进全局矩阵
+                matrix[col][row] = getRandomSymbol(1.0); 
+            } else {
+                matrix[col][row] = { type: 'normal', visual: node.innerText, amt: 0 };
+            }
+        }
+    }
+
+    // 统一同步刷新 DOM 确保不错位
+    refreshDomMatrix();
+
+    // 统计目前全盘一共存在多少颗锁定金球
+    for (let col = 0; col < 5; col++) {
+        for (let row = 0; row < 3; row++) {
+            if (matrix[col][row] && matrix[col][row].type === 'sphere') sphereCount++;
+        }
+    }
+
+    /* --- 分流判断：处于基础模式 还是 特殊Hold模式？ --- */
+    if (!isHoldSpinMode) {
+        // 核心震撼点：基础模式下只要积攒满 6 颗球，瞬间激活 Lightning Link 终极环节！
+        if (sphereCount >= 6) {
+            triggerHoldSpinFeature();
+        } else {
+            // 否则只是普通的消除连线，随机计算点小中奖
+            calculateNormalWinnings();
+            isSpinning = false;
+            document.getElementById("spinBtn").disabled = false;
+        }
+    } else {
+        // 如果身处 Hold & Spin 特殊模式中
+        let newSpheresFound = false;
+        if (sphereCount > previousSphereCount) {
+            newSpheresFound = true;
+            previousSphereCount = sphereCount;
+        }
+
+        if (newSpheresFound) {
+            respinRemaining = 3; // 🔥 摇出新球了！重置免费转数回 3 次！
+            showPopup("⚡ LOCK & RESPIN! ⚡", "Spins Reset back to 3!");
+        } else {
+            respinRemaining--; // 没出球，转数减一
+        }
+
+        document.getElementById("respinCount").innerText = respinRemaining;
+
+        // 终极大彩金：如果 15 个格子全部填满金球，直接斩获 GRAND 大奖！
+        if (sphereCount === 15) {
+            endHoldSpinFeature(true);
+        } else if (respinRemaining <= 0) {
+            endHoldSpinFeature(false); // 次数用光，离场开始吸走所有金球里塞的钱
+        } else {
+            // 自动开启下一次 Hold & Spin 连旋
+            setTimeout(() => {
+                isSpinning = false;
+                pressSpin();
+            }, 1200);
+        }
+    }
+}
+
+function refreshDomMatrix() {
+    for (let col = 0; col < 5; col++) {
+        const reelEl = document.getElementById(`reel-${col}`);
+        reelEl.innerHTML = "";
+        for (let row = 0; row < 3; row++) {
+            reelEl.appendChild(createSymbolNode(matrix[col][row]));
+        }
+    }
+}
+
+/* ========================================================
+   ⚡ LIGHTNING LINK (HOLD & SPIN) 特殊红利模式核心控制 ⚡
+======================================================== */
+function triggerHoldSpinFeature() {
+    isHoldSpinMode = true;
+    respinRemaining = 3;
+    
+    let sphereCount = 0;
+    for (let col = 0; col < 5; col++) {
+        for (let row = 0; row < 3; row++) {
+            if (matrix[col][row].type === 'sphere') sphereCount++;
+        }
+    }
+    previousSphereCount = sphereCount;
+
+    // 亮起全屏雷电黄金大字特效遮罩
+    const overlay = document.getElementById("holdSpinOverlay");
+    overlay.classList.add("active");
+    
+    setTimeout(() => {
+        overlay.classList.remove("active");
+        document.getElementById("respinBanner").style.display = "block";
+        document.getElementById("respinCount").innerText = respinRemaining;
+        
+        // 挂载完毕后，不需要用户点，系统自动开启流水线 Hold & Spin 发射！
+        isSpinning = false;
+        pressSpin();
+    }, 2500);
+}
+
+// 结束 Hold & Spin 模式，盘面上所有锁定球里的现金发生“大爆炸”，全额加进余额
+function endHoldSpinFeature(isGrandJackpotSplit = false) {
+    let totalFeatureWin = 0;
+    
+    for (let col = 0; col < 5; col++) {
+        for (let row = 0; row < 3; row++) {
+            if (matrix[col][row] && matrix[col][row].type === 'sphere') {
+                totalFeatureWin += matrix[col][row].amt;
+            }
+        }
+    }
+
+    if (isGrandJackpotSplit) {
+        totalFeatureWin += jackpots.grand;
+        showPopup("⚡ GRAND JACKPOT! ⚡", "RM " + totalFeatureWin.toFixed(2));
+        jackpots.grand = 50000.00; // 重置大彩金
+    } else {
+        showPopup("⚡ TOTAL FEATURE WIN ⚡", "RM " + totalFeatureWin.toFixed(2));
+    }
+
+    balance += totalFeatureWin;
+    document.getElementById("stat-win").innerText = "RM " + totalFeatureWin.toFixed(2);
+    
+    // 退出特殊模式，恢复主盘面操作
+    isHoldSpinMode = false;
+    isSpinning = false;
+    document.getElementById("respinBanner").style.display = "none";
+    document.getElementById("spinBtn").disabled = false;
+    updateUI();
+}
+
+/* ========================================================
+   常规消除赢钱与弹窗动画
+======================================================== */
+function calculateNormalWinnings() {
+    // 基础模式下，有 35% 的连线碰撞率，给予玩家一些小甜头
+    if (Math.random() < 0.35) {
+        let winAmt = betLevels[currentBetIndex] * (Math.random() * 3 + 0.5);
+        winAmt = parseFloat(winAmt.toFixed(2));
+        balance += winAmt;
+        document.getElementById("stat-win").innerText = "RM " + winAmt.toFixed(2);
+        showPopup("WIN!", "RM " + winAmt.toFixed(2));
+    }
+    updateUI();
+}
+
+function showPopup(title, text) {
+    const popup = document.getElementById("winPopup");
+    document.getElementById("winPopupTitle").innerText = title;
+    document.getElementById("winPopupAmt").innerText = text;
+    popup.classList.add("active");
+    
+    setTimeout(() => {
+        popup.classList.remove("active");
+    }, 2200);
+}
+</script>
+</body>
+</html>
