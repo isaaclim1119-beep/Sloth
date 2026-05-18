@@ -121,6 +121,14 @@ body {
     user-select: none;
 }
 
+/* 👑 核心：Scatter 免费游戏金币样式 */
+.symbol.scatter {
+    background: radial-gradient(circle, #ff00ff 0%, #4d0099 100%);
+    border: 2px solid #ff00ff;
+    box-shadow: 0 0 10px #ff00ff;
+    text-shadow: 0 0 8px #fff;
+}
+
 /* 🪙 核心：闪电金球样式 (Lightning Cash Sphere) 🪙 */
 .symbol.sphere {
     background: radial-gradient(circle, #ffea00 0%, #ff6a00 60%, #992200 100%);
@@ -152,7 +160,7 @@ body {
     100% { transform: scale(1.04); box-shadow: 0 0 20px #ffea00, 0 0 30px #ff5500; }
 }
 
-/* ⚡ Hold & Spin 特殊环节全屏震撼动效遮罩 ⚡ */
+/* ⚡ 特殊环节全屏震撼动效遮罩 ⚡ */
 .hold-spin-overlay {
     position: absolute;
     top: 0; left: 0; right: 0; bottom: 0;
@@ -237,7 +245,7 @@ body {
     font-weight: bold;
     cursor: pointer;
 }
-.bet-btn:active { background: #4c1d95; }
+.bet-btn:disabled { opacity: 0.3; cursor: not-allowed; }
 
 .spin-btn {
     flex-grow: 1;
@@ -253,6 +261,11 @@ body {
     text-transform: uppercase;
     letter-spacing: 1px;
 }
+.spin-btn.free-active {
+    background: linear-gradient(180deg, #ff00ff 0%, #7c3aed 100%);
+    color: #fff;
+    box-shadow: 0 4px 15px rgba(255, 0, 255, 0.6);
+}
 .spin-btn:disabled {
     background: #374151;
     color: #9ca3af;
@@ -261,7 +274,7 @@ body {
     cursor: not-allowed;
 }
 
-/* Hold & Spin 次数顶部提示横幅 */
+/* 模式提示横幅 */
 .respin-banner {
     background: linear-gradient(90deg, #ff00ff, #3b82f6);
     padding: 8px;
@@ -272,6 +285,17 @@ body {
     margin-bottom: 10px;
     display: none;
     box-shadow: 0 0 15px rgba(255, 0, 255, 0.5);
+}
+.free-banner {
+    background: linear-gradient(90deg, #7c3aed, #db2777);
+    padding: 8px;
+    border-radius: 8px;
+    text-align: center;
+    font-weight: bold;
+    font-size: 15px;
+    margin-bottom: 10px;
+    display: none;
+    box-shadow: 0 0 15px rgba(124, 58, 237, 0.5);
 }
 
 /* 赢钱庆祝弹窗 */
@@ -308,16 +332,19 @@ body {
         </div>
         <div class="jackpot-box minor">
             <div class="jackpot-title">🟢 MINOR 🟢</div>
-            <div class="jackpot-amt" id="jackpot-minor">RM 500.00</div>
+            <div class="jackpot-amt" id="jackpot-minor">RM 250.00</div>
         </div>
         <div class="jackpot-box mini">
             <div class="jackpot-title">🟡 MINI 🟡</div>
-            <div class="jackpot-amt" id="jackpot-mini">RM 150.00</div>
+            <div class="jackpot-amt" id="jackpot-mini">RM 50.00</div>
         </div>
     </div>
 
     <div class="respin-banner" id="respinBanner">
         ⚡ LIGHTNING HOLD & SPIN: <span id="respinCount">3</span> SPINS LEFT!
+    </div>
+    <div class="free-banner" id="freeBanner">
+        🎰 FREE GAMES: <span id="freeCount">0</span> SPINS LEFT!
     </div>
 
     <div class="slot-machine" id="slotMachine">
@@ -328,8 +355,8 @@ body {
         <div class="reel" id="reel-4"></div>
         
         <div class="hold-spin-overlay" id="holdSpinOverlay">
-            <div class="hs-title">⚡ LIGHTNING LINK ⚡</div>
-            <div class="hs-subtitle">HOLD & SPIN FEATURE TRIGGERED!</div>
+            <div class="hs-title" id="overlayTitle">⚡ LIGHTNING LINK ⚡</div>
+            <div class="hs-subtitle" id="overlaySubtitle">HOLD & SPIN FEATURE TRIGGERED!</div>
         </div>
     </div>
 
@@ -350,8 +377,8 @@ body {
         </div>
 
         <div class="controls-row">
-            <button class="bet-btn" onclick="adjustBet(-1)">-</button>
-            <button class="bet-btn" onclick="adjustBet(1)">+</button>
+            <button class="bet-btn" id="betMinus" onclick="adjustBet(-1)">-</button>
+            <button class="bet-btn" id="betPlus" onclick="adjustBet(1)">+</button>
             <button class="spin-btn" id="spinBtn" onclick="pressSpin()">SPIN</button>
         </div>
     </div>
@@ -363,154 +390,150 @@ body {
 </div>
 
 <script>
-// --- 🎵 Web Audio API 原生纯前端免文件音频引擎 🎵 ---
+// --- 🎵 Web Audio API 纯前端音频引擎 ---
 const SoundManager = {
     ctx: null,
-    init() {
-        if (!this.ctx) {
-            this.ctx = new (window.AudioContext || window.webkitAudioContext)();
-        }
-    },
+    init() { if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)(); },
     playSpin() {
         this.init();
-        let osc = this.ctx.createOscillator();
-        let gain = this.ctx.createGain();
-        osc.connect(gain);
-        gain.connect(this.ctx.destination);
-        
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(150, this.ctx.currentTime);
+        let osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
+        osc.connect(gain); gain.connect(this.ctx.destination);
+        osc.type = 'sawtooth'; osc.frequency.setValueAtTime(150, this.ctx.currentTime);
         osc.frequency.exponentialRampToValueAtTime(40, this.ctx.currentTime + 0.3);
-        
-        gain.gain.setValueAtTime(0.15, this.ctx.currentTime);
+        gain.gain.setValueAtTime(0.12, this.ctx.currentTime);
         gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.3);
-        
-        osc.start();
-        osc.stop(this.ctx.currentTime + 0.3);
+        osc.start(); osc.stop(this.ctx.currentTime + 0.3);
     },
     playReelStop(isSphere = false) {
         this.init();
-        let osc = this.ctx.createOscillator();
-        let gain = this.ctx.createGain();
-        osc.connect(gain);
-        gain.connect(this.ctx.destination);
-        
+        let osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
+        osc.connect(gain); gain.connect(this.ctx.destination);
         if (isSphere) {
-            // 闪电球落下的清脆电音叮当声
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(587.33, this.ctx.currentTime); // D5
-            osc.frequency.setValueAtTime(880, this.ctx.currentTime + 0.08);  // A5
-            gain.gain.setValueAtTime(0.2, this.ctx.currentTime);
+            osc.type = 'sine'; osc.frequency.setValueAtTime(659.25, this.ctx.currentTime); // E5
+            osc.frequency.setValueAtTime(987.77, this.ctx.currentTime + 0.08); // B5
+            gain.gain.setValueAtTime(0.18, this.ctx.currentTime);
             gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.25);
-            osc.start();
-            osc.stop(this.ctx.currentTime + 0.25);
+            osc.start(); osc.stop(this.ctx.currentTime + 0.25);
         } else {
-            // 普通图案落下的低沉木鱼卡嗒声
-            osc.type = 'triangle';
-            osc.frequency.setValueAtTime(120, this.ctx.currentTime);
-            gain.gain.setValueAtTime(0.3, this.ctx.currentTime);
+            osc.type = 'triangle'; osc.frequency.setValueAtTime(130, this.ctx.currentTime);
+            gain.gain.setValueAtTime(0.25, this.ctx.currentTime);
             gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.05);
-            osc.start();
-            osc.stop(this.ctx.currentTime + 0.05);
+            osc.start(); osc.stop(this.ctx.currentTime + 0.05);
         }
     },
     playFeatureTrigger() {
         this.init();
-        // 拉弦警报音效
-        for (let i = 0; i < 3; i++) {
-            let timeOffset = i * 0.15;
-            let osc = this.ctx.createOscillator();
-            let gain = this.ctx.createGain();
-            osc.connect(gain);
-            gain.connect(this.ctx.destination);
-            osc.type = 'sawtooth';
-            osc.frequency.setValueAtTime(300, this.ctx.currentTime + timeOffset);
-            osc.frequency.linearRampToValueAtTime(900, this.ctx.currentTime + timeOffset + 0.12);
-            gain.gain.setValueAtTime(0.1, this.ctx.currentTime + timeOffset);
-            gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + timeOffset + 0.12);
-            osc.start(this.ctx.currentTime + timeOffset);
-            osc.stop(this.ctx.currentTime + timeOffset + 0.12);
+        for (let i = 0; i < 4; i++) {
+            let timeOffset = i * 0.12;
+            let osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
+            osc.connect(gain); gain.connect(this.ctx.destination);
+            osc.type = 'sawtooth'; osc.frequency.setValueAtTime(350, this.ctx.currentTime + timeOffset);
+            osc.frequency.linearRampToValueAtTime(1000, this.ctx.currentTime + timeOffset + 0.1);
+            gain.gain.setValueAtTime(0.08, this.ctx.currentTime + timeOffset);
+            gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + timeOffset + 0.1);
+            osc.start(this.ctx.currentTime + timeOffset); osc.stop(this.ctx.currentTime + timeOffset + 0.1);
         }
     },
     playWin() {
         this.init();
-        // 连环赢钱喜庆音
         let notes = [523.25, 659.25, 783.99, 1046.50];
         notes.forEach((freq, index) => {
-            let osc = this.ctx.createOscillator();
-            let gain = this.ctx.createGain();
-            osc.connect(gain);
-            gain.connect(this.ctx.destination);
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(freq, this.ctx.currentTime + index * 0.1);
-            gain.gain.setValueAtTime(0.15, this.ctx.currentTime + index * 0.1);
-            gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + index * 0.1 + 0.2);
-            osc.start(this.ctx.currentTime + index * 0.1);
-            osc.stop(this.ctx.currentTime + index * 0.1 + 0.2);
+            let osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
+            osc.connect(gain); gain.connect(this.ctx.destination);
+            osc.type = 'sine'; osc.frequency.setValueAtTime(freq, this.ctx.currentTime + index * 0.08);
+            gain.gain.setValueAtTime(0.12, this.ctx.currentTime + index * 0.08);
+            gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + index * 0.08 + 0.18);
+            osc.start(this.ctx.currentTime + index * 0.08); osc.stop(this.ctx.currentTime + index * 0.08 + 0.18);
         });
     }
 };
 
-// --- 基础账目、下注额度配置 ---
+// --- 基础账目与下注额度配置 ---
 let balance = 5000.00;
 let currentBetIndex = 2;
 const betLevels = [1.00, 2.50, 5.00, 10.00, 20.00, 50.00];
 
-// 模拟彩金池初值
-let jackpots = {
-    grand: 50000.00,
-    major: 12500.00,
-    minor: 500.00,
-    mini: 150.00
-};
+// 积累型彩金基础储备池（Grand/Major 带有轻微底池叠加）
+let jackpotBasics = { grand: 50000.00, major: 12500.00 };
+let jackpotGrowth = { grand: 0.0, major: 0.0 };
 
-// 常规老虎机图案
+// 常规老虎机图案 (👑 设定为 Scatter 免费游戏触发符合)
 const standardSymbols = ['🍒', '🍋', '🔔', '💎', '7️⃣', '🦁', '👑', '🃏'];
 
 // 运行中核心逻辑状态机
 let isSpinning = false;
 let isHoldSpinMode = false;
+let isFreeGameMode = false;
 let respinRemaining = 0;
+let freeSpinsRemaining = 0;
 let previousSphereCount = 0;
-let matrix = Array(5).fill(null).map(() => Array(3).fill(null)); // 5x3 符号网格数据
+let matrix = Array(5).fill(null).map(() => Array(3).fill(null)); 
 
 document.addEventListener("DOMContentLoaded", () => {
     updateUI();
     generateInitialMatrix();
-    // 模拟赌场环境下，顶部的 Grand 和 Major 彩金不停在微小跳动递增的效果
-    setInterval(tickJackpots, 2500);
+    setInterval(tickJackpots, 2000);
 });
 
+// 🔥 核心改进 4：四大奖池与下注金额实时绑定成固定比例关系
+function getDynamicJackpots() {
+    const bet = betLevels[currentBetIndex];
+    return {
+        grand: jackpotBasics.grand + jackpotGrowth.grand,
+        major: jackpotBasics.major + (bet * 250) + jackpotGrowth.major, // Major 为下注额的250倍基准
+        minor: bet * 50,                                                 // Minor 固定为下注额的50倍
+        mini: bet * 10                                                   // Mini 固定为下注额的10倍
+    };
+}
+
 function updateUI() {
+    const currentJackpots = getDynamicJackpots();
     document.getElementById("stat-balance").innerText = "RM " + balance.toFixed(2);
     document.getElementById("stat-bet").innerText = "RM " + betLevels[currentBetIndex].toFixed(2);
     
-    document.getElementById("jackpot-grand").innerText = "RM " + jackpots.grand.toLocaleString('en-US', {minimumFractionDigits: 2});
-    document.getElementById("jackpot-major").innerText = "RM " + jackpots.major.toLocaleString('en-US', {minimumFractionDigits: 2});
-    document.getElementById("jackpot-minor").innerText = "RM " + jackpots.minor.toLocaleString('en-US', {minimumFractionDigits: 2});
-    document.getElementById("jackpot-mini").innerText = "RM " + jackpots.mini.toLocaleString('en-US', {minimumFractionDigits: 2});
+    document.getElementById("jackpot-grand").innerText = "RM " + currentJackpots.grand.toLocaleString('en-US', {minimumFractionDigits: 2});
+    document.getElementById("jackpot-major").innerText = "RM " + currentJackpots.major.toLocaleString('en-US', {minimumFractionDigits: 2});
+    document.getElementById("jackpot-minor").innerText = "RM " + currentJackpots.minor.toLocaleString('en-US', {minimumFractionDigits: 2});
+    document.getElementById("jackpot-mini").innerText = "RM " + currentJackpots.mini.toLocaleString('en-US', {minimumFractionDigits: 2});
+
+    // 禁用或允许下注调整按钮
+    const disableControls = isSpinning || isHoldSpinMode || isFreeGameMode;
+    document.getElementById("betMinus").disabled = disableControls;
+    document.getElementById("betPlus").disabled = disableControls;
+
+    // 按钮样式调整
+    const spinBtn = document.getElementById("spinBtn");
+    if (isFreeGameMode) {
+        spinBtn.classList.add("free-active");
+        spinBtn.innerText = `FREE (${freeSpinsRemaining})`;
+    } else {
+        spinBtn.classList.remove("free-active");
+        spinBtn.innerText = isHoldSpinMode ? "HOLD" : "SPIN";
+    }
 }
 
 function tickJackpots() {
     if (!isSpinning) {
-        jackpots.grand += Math.random() * 0.38;
-        jackpots.major += Math.random() * 0.12;
+        jackpotGrowth.grand += Math.random() * 0.45;
+        jackpotGrowth.major += Math.random() * 0.15;
         updateUI();
     }
 }
 
 function adjustBet(direction) {
-    if (isSpinning || isHoldSpinMode) return;
+    if (isSpinning || isHoldSpinMode || isFreeGameMode) return;
     currentBetIndex += direction;
     if (currentBetIndex < 0) currentBetIndex = 0;
     if (currentBetIndex >= betLevels.length) currentBetIndex = betLevels.length - 1;
     updateUI();
 }
 
-// 核心概率函数：生成单个符号
-// 🔥 痛点 3 改进：将常规出球率从原先的 0.11 翻倍提升至 0.22 极大增加进入 Hold & Spin 几率！
-function getRandomSymbol(forceSphereChance = 0.15) {
-const bet = betLevels[currentBetIndex];
+// 核心概率：生成单个符号
+// 🔥 核心改进 1：听取意见，将基础出球概率精准下调至 18%，防止红利泛滥
+function getRandomSymbol(forceSphereChance = 0.18) {
+    const bet = betLevels[currentBetIndex];
+    const currentJackpots = getDynamicJackpots();
+    
     if (Math.random() < forceSphereChance) {
         let rand = Math.random();
         let display = "";
@@ -518,10 +541,10 @@ const bet = betLevels[currentBetIndex];
         
         if (rand < 0.01) { 
             display = "<span class='sphere-jackpot' style='color:#00ccff;'>MINOR</span>";
-            amt = jackpots.minor;
+            amt = currentJackpots.minor;
         } else if (rand < 0.05) { 
             display = "<span class='sphere-jackpot' style='color:#00ff66;'>MINI</span>";
-            amt = jackpots.mini;
+            amt = currentJackpots.mini;
         } else {
             let multipliers = [1, 2, 3, 5, 10, 20, 50];
             let mult = multipliers[Math.floor(Math.random() * multipliers.length)];
@@ -530,7 +553,9 @@ const bet = betLevels[currentBetIndex];
         }
         return { type: 'sphere', visual: '⚡', amt: amt, text: display };
     } else {
-        return { type: 'normal', visual: standardSymbols[Math.floor(Math.random() * standardSymbols.length)], amt: 0, text: "" };
+        // 如果不是闪电球，则生成常规符号
+        let sym = standardSymbols[Math.floor(Math.random() * standardSymbols.length)];
+        return { type: sym === '👑' ? 'scatter' : 'normal', visual: sym, amt: 0, text: "" };
     }
 }
 
@@ -548,9 +573,13 @@ function generateInitialMatrix() {
 
 function createSymbolNode(sym) {
     const div = document.createElement("div");
-    div.className = "symbol" + (sym.type === 'sphere' ? ' sphere' : '');
+    div.className = "symbol";
     if (sym.type === 'sphere') {
+        div.classList.add("sphere");
         div.innerHTML = `<div>${sym.visual}</div><div class='sphere-val'>${sym.text}</div>`;
+    } else if (sym.type === 'scatter') {
+        div.classList.add("scatter");
+        div.innerText = sym.visual;
     } else {
         div.innerText = sym.visual;
     }
@@ -558,86 +587,89 @@ function createSymbolNode(sym) {
 }
 
 /* ========================================================
-   🎰 旋转操控 与 滚轮滚动模拟（由左至右依次结算） 🎰
+   🎰 旋转操控 与 流水线延迟动画（核心改进 2） 🎰
 ======================================================== */
 window.pressSpin = function() {
     if (isSpinning) return;
     
     const bet = betLevels[currentBetIndex];
-    if (balance < bet && !isHoldSpinMode) {
-        alert("Balance insufficient! 余额不足，请刷新页面重新充值！");
+    if (balance < bet && !isHoldSpinMode && !isFreeGameMode) {
+        alert("Balance insufficient! 余额不足，请充值！");
         return;
     }
 
-    // 🎵 播放旋转音效
     SoundManager.playSpin();
 
-    if (!isHoldSpinMode) {
+    // 只有非免费模式下才扣除本金
+    if (!isHoldSpinMode && !isFreeGameMode) {
         balance -= bet;
         document.getElementById("stat-win").innerText = "RM 0.00";
-        updateUI();
+    } else if (isFreeGameMode && !isHoldSpinMode) {
+        freeSpinsRemaining--;
     }
+    updateUI();
 
     isSpinning = true;
     document.getElementById("spinBtn").disabled = true;
 
-    // 🔥 痛点 1 核心改进：为每列分派阶梯式的圈数（Ticks），让它们按照 0->1->2->3->4 的顺序从左到右停下
+    // 🔥 核心改进 2：真正实现一列接着一列的【轮流启动，轮流停止】流水线波浪效果
     let activeReels = 5;
+    
     for (let col = 0; col < 5; col++) {
-        // 每往右一列，滚动的最大圈数（Ticks）就增加 6 圈，产生完美的瀑布流式阶梯停轮感
-        let maxTicks = 10 + (col * 6); 
-        animateReel(col, maxTicks, () => {
-            activeReels--;
-            // 当最后一轴（Column 5）也完全停稳后，才触发最终的逻辑处理与结算
-            if (activeReels === 0) {
-                stopAndEvaluate();
-            }
-        });
+        // 通过 setTimeout 阶梯延迟启动每一列
+        setTimeout(() => {
+            // 每列滚动的基础时间和圈数随列数剧烈递增，从而形成完美错开的急停节奏
+            let maxTicks = 12 + (col * 8); 
+            animateReel(col, maxTicks, () => {
+                activeReels--;
+                // 当最后一列彻底停稳，触发最终清算
+                if (activeReels === 0) {
+                    stopAndEvaluate();
+                }
+            });
+        }, col * 120); // 👈 核心：各列之间有 120 毫秒的滚动启动延迟差
     }
 };
 
 function animateReel(col, maxTicks, onStopCallback) {
     const reelEl = document.getElementById(`reel-${col}`);
     let ticks = 0;
+    
     let interval = setInterval(() => {
         reelEl.innerHTML = "";
         for (let row = 0; row < 3; row++) {
             if (isHoldSpinMode && matrix[col][row] && matrix[col][row].type === 'sphere') {
                 reelEl.appendChild(createSymbolNode(matrix[col][row]));
             } else {
-                // 特殊红利模式中，未解锁格子的金球掉落概率设为 25% 增加刺激感
-                let tempSym = getRandomSymbol(isHoldSpinMode ? 0.25 : 0.15);
+                // 免费游戏模式里金球和皇冠的爆率略微提升
+                let dropChance = isHoldSpinMode ? 0.25 : (isFreeGameMode ? 0.20 : 0.18);
+                let tempSym = getRandomSymbol(dropChance);
                 reelEl.appendChild(createSymbolNode(tempSym));
             }
         }
         ticks++;
         
-        // 当达到预定的滚动圈数时停止本列
         if (ticks >= maxTicks) {
             clearInterval(interval);
             
-            // 🪙 判断本列停下时，是否有新刷出来的闪电球
+            // 检查本列是否有新出的球
             let hasSphereInColumn = false;
             const currentNodes = reelEl.children;
             for(let r = 0; r < 3; r++) {
-                // 排除 Hold 环节原本就已经锁死的球
                 if (isHoldSpinMode && matrix[col][r] && matrix[col][r].type === 'sphere') continue;
-                if (currentNodes[r].classList.contains('sphere')) {
-                    hasSphereInColumn = true;
-                }
+                if (currentNodes[r].classList.contains('sphere')) hasSphereInColumn = true;
             }
             
-            // 🎵 痛点 2 改进：每停下一列单独播放音效，若刷出新金球则播放清脆叮当声！
+            // 停轮单轴触发清脆音效
             SoundManager.playReelStop(hasSphereInColumn);
-            
-            // 执行该列停稳后的回调
             onStopCallback();
         }
-    }, 60);
+    }, 55);
 }
 
 function stopAndEvaluate() {
     let sphereCount = 0;
+    let scatterCount = 0;
 
     for (let col = 0; col < 5; col++) {
         const reelEl = document.getElementById(`reel-${col}`);
@@ -649,9 +681,10 @@ function stopAndEvaluate() {
             }
             
             let node = currentNodes[row];
-            let isNodeSphere = node.classList.contains('sphere');
-            if (isNodeSphere) {
+            if (node.classList.contains('sphere')) {
                 matrix[col][row] = getRandomSymbol(1.0); 
+            } else if (node.classList.contains('scatter')) {
+                matrix[col][row] = { type: 'scatter', visual: '👑', amt: 0 };
             } else {
                 matrix[col][row] = { type: 'normal', visual: node.innerText, amt: 0 };
             }
@@ -660,21 +693,34 @@ function stopAndEvaluate() {
 
     refreshDomMatrix();
 
+    // 统计盘面金球和皇冠数量
     for (let col = 0; col < 5; col++) {
         for (let row = 0; row < 3; row++) {
-            if (matrix[col][row] && matrix[col][row].type === 'sphere') sphereCount++;
+            if (matrix[col][row].type === 'sphere') sphereCount++;
+            if (matrix[col][row].type === 'scatter') scatterCount++;
         }
     }
 
+    /* --- 分流判断核心逻辑 --- */
     if (!isHoldSpinMode) {
+        // 优先检查是否集满 6 颗球优先触发 Hold & Spin 特殊模式
         if (sphereCount >= 6) {
             triggerHoldSpinFeature();
-        } else {
-            calculateNormalWinnings();
-            isSpinning = false;
-            document.getElementById("spinBtn").disabled = false;
+            return;
         }
+
+        // 🔥 核心改进 3：免费游戏 (FREE GAME) 触发与结算判定
+        if (scatterCount >= 3) {
+            triggerFreeGameFeature();
+            return;
+        }
+
+        // 没进特殊玩法，则计算普通连线奖金
+        calculateNormalWinnings();
+        proceedNextFlow();
+
     } else {
+        // 身处雷电锁球 Hold & Spin 流程中
         let newSpheresFound = false;
         if (sphereCount > previousSphereCount) {
             newSpheresFound = true;
@@ -683,7 +729,6 @@ function stopAndEvaluate() {
 
         if (newSpheresFound) {
             respinRemaining = 3; 
-            // 🎵 锁球成功重置次数音效
             SoundManager.playWin();
             showPopup("⚡ LOCK & RESPIN! ⚡", "Spins Reset back to 3!");
         } else {
@@ -700,8 +745,28 @@ function stopAndEvaluate() {
             setTimeout(() => {
                 isSpinning = false;
                 pressSpin();
-            }, 1200);
+            }, 1100);
         }
+    }
+}
+
+// 辅助状态分配器：控制免费游戏和普通状态的流水推进
+function proceedNextFlow() {
+    isSpinning = false;
+    if (isFreeGameMode) {
+        if (freeSpinsRemaining > 0) {
+            // 免费游戏自动不间断循环执行
+            setTimeout(() => { updateUI(); pressSpin(); }, 1200);
+        } else {
+            isFreeGameMode = false;
+            document.getElementById("freeBanner").style.display = "none";
+            showPopup("🏆 FREE GAME END 🏆", "Returned to main game");
+            document.getElementById("spinBtn").disabled = false;
+            updateUI();
+        }
+    } else {
+        document.getElementById("spinBtn").disabled = false;
+        updateUI();
     }
 }
 
@@ -716,7 +781,31 @@ function refreshDomMatrix() {
 }
 
 /* ========================================================
-   ⚡ LIGHTNING LINK (HOLD & SPIN) 特殊红利模式核心控制 ⚡
+   🔥 核心改进 3：FREE GAME 免费红利游戏控制引擎 🔥
+======================================================== */
+function triggerFreeGameFeature() {
+    freeSpinsRemaining = 6;
+    isFreeGameMode = true;
+    
+    SoundManager.playFeatureTrigger();
+    
+    document.getElementById("overlayTitle").innerText = "🎰 FREE GAMES 🎰";
+    document.getElementById("overlaySubtitle").innerText = "6 FREE SPINS TRIGGERED!";
+    const overlay = document.getElementById("holdSpinOverlay");
+    overlay.classList.add("active");
+    
+    setTimeout(() => {
+        overlay.classList.remove("active");
+        document.getElementById("freeBanner").style.display = "block";
+        document.getElementById("freeCount").innerText = freeSpinsRemaining;
+        
+        isSpinning = false;
+        pressSpin();
+    }, 2200);
+}
+
+/* ========================================================
+   ⚡ LIGHTNING LINK (HOLD & SPIN) 特殊红利模式控制 ⚡
 ======================================================== */
 function triggerHoldSpinFeature() {
     isHoldSpinMode = true;
@@ -730,9 +819,10 @@ function triggerHoldSpinFeature() {
     }
     previousSphereCount = sphereCount;
 
-    // 🎵 播放激活红利震撼拉弦音效
     SoundManager.playFeatureTrigger();
 
+    document.getElementById("overlayTitle").innerText = "⚡ LIGHTNING LINK ⚡";
+    document.getElementById("overlaySubtitle").innerText = "HOLD & SPIN FEATURE TRIGGERED!";
     const overlay = document.getElementById("holdSpinOverlay");
     overlay.classList.add("active");
     
@@ -743,11 +833,12 @@ function triggerHoldSpinFeature() {
         
         isSpinning = false;
         pressSpin();
-    }, 2500);
+    }, 2200);
 }
 
 function endHoldSpinFeature(isGrandJackpotSplit = false) {
     let totalFeatureWin = 0;
+    const currentJackpots = getDynamicJackpots();
     
     for (let col = 0; col < 5; col++) {
         for (let row = 0; row < 3; row++) {
@@ -758,37 +849,36 @@ function endHoldSpinFeature(isGrandJackpotSplit = false) {
     }
 
     if (isGrandJackpotSplit) {
-        totalFeatureWin += jackpots.grand;
+        totalFeatureWin += currentJackpots.grand;
         showPopup("⚡ GRAND JACKPOT! ⚡", "RM " + totalFeatureWin.toFixed(2));
-        jackpots.grand = 50000.00; 
+        jackpotBasics.grand = 50000.00; jackpotGrowth.grand = 0;
     } else {
         showPopup("⚡ TOTAL FEATURE WIN ⚡", "RM " + totalFeatureWin.toFixed(2));
     }
 
-    // 🎵 大赢钱结算音效
     SoundManager.playWin();
 
     balance += totalFeatureWin;
     document.getElementById("stat-win").innerText = "RM " + totalFeatureWin.toFixed(2);
     
     isHoldSpinMode = false;
-    isSpinning = false;
     document.getElementById("respinBanner").style.display = "none";
-    document.getElementById("spinBtn").disabled = false;
-    updateUI();
+    
+    // 如果是从免费游戏里进入Hold的，结束后应顺滑回归免费游戏剩余圈数
+    proceedNextFlow();
 }
 
 /* ========================================================
    常规消除赢钱与弹窗动画
 ======================================================== */
 function calculateNormalWinnings() {
-    if (Math.random() < 0.55) {
-        let winAmt = betLevels[currentBetIndex] * (Math.random() * 3 + 0.8);
+    // 基础碰撞连线赢钱率
+    if (Math.random() < 0.32) {
+        let winAmt = betLevels[currentBetIndex] * (Math.random() * 4 + 0.6);
         winAmt = parseFloat(winAmt.toFixed(2));
         balance += winAmt;
         document.getElementById("stat-win").innerText = "RM " + winAmt.toFixed(2);
         
-        // 🎵 播放常规赢钱音效
         SoundManager.playWin();
         showPopup("WIN!", "RM " + winAmt.toFixed(2));
     }
@@ -801,9 +891,7 @@ function showPopup(title, text) {
     document.getElementById("winPopupAmt").innerText = text;
     popup.classList.add("active");
     
-    setTimeout(() => {
-        popup.classList.remove("active");
-    }, 2200);
+    setTimeout(() => { popup.classList.remove("active"); }, 2000);
 }
 </script>
 </body>
