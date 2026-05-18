@@ -456,7 +456,6 @@ const betLevels = [1.00, 2.50, 5.00, 10.00, 20.00, 50.00];
 let jackpotBasics = { grand: 50000.00, major: 12500.00 };
 let jackpotGrowth = { grand: 0.0, major: 0.0 };
 
-// 常规老虎机非凡特殊符号池（👑 已经被独立分流管理爆率）
 const standardSymbols = ['🍒', '🍋', '🔔', '💎', '7️⃣', '🦁', '🃏'];
 
 let isSpinning = false;
@@ -465,6 +464,8 @@ let isFreeGameMode = false;
 let respinRemaining = 0;
 let freeSpinsRemaining = 0;
 let previousSphereCount = 0;
+
+// 核心数据结构：matrix 存放当前盘面静止状态下的真实符号数据
 let matrix = Array(5).fill(null).map(() => Array(3).fill(null)); 
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -523,14 +524,11 @@ function adjustBet(direction) {
     updateUI();
 }
 
-// 🎰 符号产生逻辑核心升级
-// 🔥 核心改进 1：将 Scatter（👑）的概率独立抽离，防止过多 Scatter 导致的频繁触发
 function getRandomSymbol(sphereChance = 0.18, scatterChance = 0.045) {
     const bet = betLevels[currentBetIndex];
     const currentJackpots = getDynamicJackpots();
     const seed = Math.random();
     
-    // 第一优先级：判定是否触发金球
     if (seed < sphereChance) {
         let rand = Math.random();
         let display = "";
@@ -550,11 +548,9 @@ function getRandomSymbol(sphereChance = 0.18, scatterChance = 0.045) {
         }
         return { type: 'sphere', visual: '⚡', amt: amt, text: display };
     } 
-    // 第二优先级：判定是否触发 Scatter 皇冠（概率独立精细化调低至 4.5% 左右）
     else if (seed < (sphereChance + scatterChance)) {
         return { type: 'scatter', visual: '👑', amt: 0, text: "" };
     } 
-    // 第三优先级：常规符号分发
     else {
         let sym = standardSymbols[Math.floor(Math.random() * standardSymbols.length)];
         return { type: 'normal', visual: sym, amt: 0, text: "" };
@@ -589,7 +585,7 @@ function createSymbolNode(sym) {
 }
 
 /* ========================================================
-   🎰 旋转操控 与 轮流启动延迟流水线 🎰
+   🎰 旋转操控 与 纯净数据预先锁定逻辑（修复核心） 🎰
 ======================================================== */
 window.pressSpin = function() {
     if (isSpinning) return;
@@ -613,13 +609,31 @@ window.pressSpin = function() {
     isSpinning = true;
     document.getElementById("spinBtn").disabled = true;
 
+    // 🔥 核心修正：在转动前，直接预先生成、锁定并计算出全盘的最终符号命运！
+    // 这样转动时刷新的数字纯属视觉欺骗，停下时必须绝对对齐预定数据。
+    let finalMatrix = Array(5).fill(null).map(() => Array(3).fill(null));
+    for (let col = 0; col < 5; col++) {
+        for (let row = 0; row < 3; row++) {
+            if (isHoldSpinMode && matrix[col][row] && matrix[col][row].type === 'sphere') {
+                finalMatrix[col][row] = matrix[col][row]; // Hold模式锁住原有的球
+            } else {
+                let dropSphere = isHoldSpinMode ? 0.25 : (isFreeGameMode ? 0.20 : 0.18);
+                let dropScatter = isHoldSpinMode ? 0.00 : 0.045; 
+                finalMatrix[col][row] = getRandomSymbol(dropSphere, dropScatter);
+            }
+        }
+    }
+
     let activeReels = 5;
     for (let col = 0; col < 5; col++) {
         setTimeout(() => {
             let maxTicks = 12 + (col * 8); 
-            animateReel(col, maxTicks, () => {
+            // 将锁定好的单列最终命运传进动画函数中
+            animateReel(col, maxTicks, finalMatrix[col], () => {
                 activeReels--;
                 if (activeReels === 0) {
+                    // 所有人停稳后，把预设矩阵完全复制同步到全局 matrix
+                    matrix = finalMatrix;
                     stopAndEvaluate();
                 }
             });
@@ -627,38 +641,45 @@ window.pressSpin = function() {
     }
 };
 
-function animateReel(col, maxTicks, onStopCallback) {
+// 增加接收 finalColumn 的参数，实现最终定格
+function animateReel(col, maxTicks, finalColumn, onStopCallback) {
     const reelEl = document.getElementById(`reel-${col}`);
     let ticks = 0;
     
     let interval = setInterval(() => {
         reelEl.innerHTML = "";
-        for (let row = 0; row < 3; row++) {
-            if (isHoldSpinMode && matrix[col][row] && matrix[col][row].type === 'sphere') {
-                reelEl.appendChild(createSymbolNode(matrix[col][row]));
-            } else {
-                // 特殊阶段爆率平滑转换
-                let dropSphere = isHoldSpinMode ? 0.25 : (isFreeGameMode ? 0.20 : 0.18);
-                let dropScatter = isHoldSpinMode ? 0.00 : 0.045; // Hold模式不产生皇冠
-                let tempSym = getRandomSymbol(dropSphere, dropScatter);
-                reelEl.appendChild(createSymbolNode(tempSym));
-            }
-        }
-        ticks++;
         
-        if (ticks >= maxTicks) {
+        // 如果到了最后一次 Tick，直接渲染最终锁定的命运符号
+        if (ticks >= maxTicks - 1) {
             clearInterval(interval);
             
             let hasSphereInColumn = false;
-            const currentNodes = reelEl.children;
-            for(let r = 0; r < 3; r++) {
-                if (isHoldSpinMode && matrix[col][r] && matrix[col][r].type === 'sphere') continue;
-                if (currentNodes[r].classList.contains('sphere')) hasSphereInColumn = true;
+            for (let row = 0; row < 3; row++) {
+                let sym = finalColumn[row];
+                reelEl.appendChild(createSymbolNode(sym));
+                if (sym.type === 'sphere') {
+                    // 如果在 Hold 模式下，只有新出的金球才播放金球特殊音效
+                    if (!isHoldSpinMode || (matrix[col][row] && matrix[col][row].type !== 'sphere') || !matrix[col][row]) {
+                        hasSphereInColumn = true;
+                    }
+                }
             }
             
             SoundManager.playReelStop(hasSphereInColumn);
             onStopCallback();
+            return;
         }
+
+        // 转动途中的纯视觉滚动效果（数值随机乱飞，不干扰最终命运）
+        for (let row = 0; row < 3; row++) {
+            if (isHoldSpinMode && matrix[col][row] && matrix[col][row].type === 'sphere') {
+                reelEl.appendChild(createSymbolNode(matrix[col][row]));
+            } else {
+                let tempSym = getRandomSymbol(0.18, 0.045);
+                reelEl.appendChild(createSymbolNode(tempSym));
+            }
+        }
+        ticks++;
     }, 55);
 }
 
@@ -666,29 +687,7 @@ function stopAndEvaluate() {
     let sphereCount = 0;
     let scatterCount = 0;
 
-    for (let col = 0; col < 5; col++) {
-        const reelEl = document.getElementById(`reel-${col}`);
-        const currentNodes = reelEl.children;
-        
-        for (let row = 0; row < 3; row++) {
-            if (isHoldSpinMode && matrix[col][row] && matrix[col][row].type === 'sphere') {
-                continue; 
-            }
-            
-            let node = currentNodes[row];
-            if (node.classList.contains('sphere')) {
-                matrix[col][row] = getRandomSymbol(1.0, 0.0); // 确定是球
-            } else if (node.classList.contains('scatter')) {
-                matrix[col][row] = { type: 'scatter', visual: '👑', amt: 0 };
-            } else {
-                matrix[col][row] = { type: 'normal', visual: node.innerText, amt: 0 };
-            }
-        }
-    }
-
-    refreshDomMatrix();
-
-    // 全盘遍历统计
+    // 全盘统计（此时数据已完全对齐显示，决不偏差）
     for (let col = 0; col < 5; col++) {
         for (let row = 0; row < 3; row++) {
             if (matrix[col][row].type === 'sphere') sphereCount++;
@@ -698,26 +697,20 @@ function stopAndEvaluate() {
 
     /* --- 分流判断核心逻辑 --- */
     if (!isHoldSpinMode) {
-        
-        // 1. 优先检查金球，如果集满 6 颗球无视别的一律进入 Hold & Spin 锁球
         if (sphereCount >= 6) {
             triggerHoldSpinFeature();
             return;
         }
 
-        // 🔥 核心改进 2：在常规模式或者 Free Game 期间，判定 Scatter 皇冠数量
         if (scatterCount >= 3) {
             if (isFreeGameMode) {
-                // 如果当前已经是免费游戏，再次摇出 3 个 Scatter，执行 Retrigger 叠加机制
                 retriggerFreeGameFeature();
             } else {
-                // 首次触发进入免费游戏
                 triggerFreeGameFeature();
             }
             return;
         }
 
-        // 计算线奖
         calculateNormalWinnings();
         proceedNextFlow();
 
@@ -756,7 +749,6 @@ function proceedNextFlow() {
     isSpinning = false;
     if (isFreeGameMode) {
         if (freeSpinsRemaining > 0) {
-            // 继续自动执行下一发免费游戏
             setTimeout(() => { updateUI(); pressSpin(); }, 1200);
         } else {
             isFreeGameMode = false;
@@ -771,20 +763,9 @@ function proceedNextFlow() {
     }
 }
 
-function refreshDomMatrix() {
-    for (let col = 0; col < 5; col++) {
-        const reelEl = document.getElementById(`reel-${col}`);
-        reelEl.innerHTML = "";
-        for (let row = 0; row < 3; row++) {
-            reelEl.appendChild(createSymbolNode(matrix[col][row]));
-        }
-    }
-}
-
 /* ========================================================
    🔥 FREE GAME 免费红利游戏控制引擎 🔥
 ======================================================== */
-// 首次触发进入
 function triggerFreeGameFeature() {
     freeSpinsRemaining = 6;
     isFreeGameMode = true;
@@ -806,9 +787,8 @@ function triggerFreeGameFeature() {
     }, 2200);
 }
 
-// 🔥 核心改进 2：Free Game 期间再度砸中 3 个 Scatter 的无限叠加（Retrigger）机制
 function retriggerFreeGameFeature() {
-    freeSpinsRemaining += 6; // 核心：数量顺滑叠加 6 次
+    freeSpinsRemaining += 6; 
     SoundManager.playFeatureTrigger();
     
     document.getElementById("overlayTitle").innerText = "🎉 RETRIGGER! 🎉";
@@ -818,10 +798,10 @@ function retriggerFreeGameFeature() {
     
     setTimeout(() => {
         overlay.classList.remove("active");
-        document.getElementById("freeCount").innerText = freeSpinsRemaining; // 更新顶部状态条显示
+        document.getElementById("freeCount").innerText = freeSpinsRemaining; 
         
         isSpinning = false;
-        pressSpin(); // 顺滑流转，继续下一圈免费旋转
+        pressSpin(); 
     }, 2200);
 }
 
@@ -885,7 +865,6 @@ function endHoldSpinFeature(isGrandJackpotSplit = false) {
     isHoldSpinMode = false;
     document.getElementById("respinBanner").style.display = "none";
     
-    // 如果在 Free Game 途中切入 Hold & Spin，结束后顺滑回到 Free Game 的循环中
     proceedNextFlow();
 }
 
