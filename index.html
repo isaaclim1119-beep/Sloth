@@ -100,12 +100,19 @@ body {
     box-shadow: inset 0 0 20px rgba(0,0,0,0.9);
 }
 
-/* SVG 连线画布容器 */
+/* 🔥 SVG 连线画布：置于图层上方但允许穿透点击 */
 .lines-canvas {
     position: absolute;
     top: 0; left: 0; width: 100%; height: 100%;
     z-index: 5;
     pointer-events: none;
+}
+
+/* 霓虹虚线流动动画关键帧 */
+@keyframes lineMove {
+    to {
+        stroke-dashoffset: -20;
+    }
 }
 
 .reel {
@@ -141,7 +148,7 @@ body {
     100% { background: #8200e6; transform: scale(1.05); box-shadow: 0 0 15px #ffea00; }
 }
 
-/* 👑 Scatter 免费游戏金币样式 */
+/* 👑 Scatter 免费游戏红利样式 */
 .symbol.scatter {
     background: radial-gradient(circle, #ff00ff 0%, #4d0099 100%);
     border: 2px solid #ff00ff;
@@ -180,7 +187,7 @@ body {
     100% { transform: scale(1.04); box-shadow: 0 0 20px #ffea00, 0 0 30px #ff5500; }
 }
 
-/* ⚡ 特殊环节全屏震撼动效遮罩 ⚡ */
+/* ⚡ 特殊环节全屏大招遮罩 ⚡ */
 .hold-spin-overlay {
     position: absolute;
     top: 0; left: 0; right: 0; bottom: 0;
@@ -221,7 +228,7 @@ body {
     100% { opacity: 1; transform: scale(1.05); }
 }
 
-/* 底部状态操控仪表盘 */
+/* 底部状态仪表盘 */
 .dashboard {
     margin-top: 15px;
     background: #0a0015;
@@ -247,7 +254,7 @@ body {
 .lbl { font-size: 11px; color: #a855f7; text-transform: uppercase; font-weight: 600; }
 .val { font-size: 16px; font-weight: bold; color: #00ffcc; margin-top: 2px; font-family: monospace; }
 
-/* 按钮与加减注 */
+/* 操控面板 */
 .controls-row {
     display: flex;
     align-items: center;
@@ -294,7 +301,6 @@ body {
     cursor: not-allowed;
 }
 
-/* 模式提示横幅 */
 .respin-banner {
     background: linear-gradient(90deg, #ff00ff, #3b82f6);
     padding: 8px;
@@ -318,7 +324,7 @@ body {
     box-shadow: 0 0 15px rgba(124, 58, 237, 0.5);
 }
 
-/* 赢钱庆祝弹窗 */
+/* 赢钱弹窗 */
 .win-popup {
     position: absolute;
     top: 40%; left: 50%;
@@ -368,7 +374,7 @@ body {
     </div>
 
     <div class="slot-machine" id="slotMachine">
-        <!-- SVG 画布：专门用来动态拉连线 -->
+        <!-- 🔥 动态中奖线连线画布 -->
         <svg class="lines-canvas" id="linesCanvas"></svg>
 
         <div class="reel" id="reel-0"></div>
@@ -413,7 +419,7 @@ body {
 </div>
 
 <script>
-// --- 🎵 Web Audio API 纯前端音频引擎 ---
+// --- 🎵 纯前端音频引擎 ---
 const SoundManager = {
     ctx: null,
     init() { if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)(); },
@@ -471,7 +477,11 @@ const SoundManager = {
     }
 };
 
-// --- 基础账目与下注额度配置 ---
+// 💰 核心：强制 0.05 舍入基数算法
+function roundTo05(val) {
+    return Math.round(val / 0.05) * 0.05;
+}
+
 let balance = 5000.00;
 let currentBetIndex = 2;
 const betLevels = [1.00, 2.50, 5.00, 10.00, 20.00, 50.00];
@@ -481,33 +491,13 @@ let jackpotGrowth = { grand: 0.0, major: 0.0 };
 
 const standardSymbols = ['🍒', '🍋', '🔔', '💎', '7️⃣', '🦁', '🃏'];
 
-// 🎯 现代老虎机经典的 25 条固定赔付线配置（定义了每一列的 Row 索引）
+// 🎯 经典的 25 条固定赔付线配置
 const PAYLINES_25 = [
-    [1, 1, 1, 1, 1], // 线 1 (中横排)
-    [0, 0, 0, 0, 0], // 线 2 (上横排)
-    [2, 2, 2, 2, 2], // 线 3 (下横排)
-    [0, 1, 2, 1, 0], // 线 4 (V字型)
-    [2, 1, 0, 1, 2], // 线 5 (倒V字)
-    [0, 0, 1, 2, 2], // 线 6
-    [2, 2, 1, 0, 0], // 线 7
-    [1, 0, 0, 0, 1], // 线 8
-    [1, 2, 2, 2, 1], // 线 9
-    [1, 0, 1, 2, 1], // 线 10
-    [1, 2, 1, 0, 1], // 线 11
-    [0, 1, 1, 1, 0], // 线 12
-    [2, 1, 1, 1, 2], // 线 13
-    [0, 1, 0, 1, 0], // 线 14
-    [2, 1, 2, 1, 2], // 线 15
-    [1, 1, 0, 1, 1], // 线 16
-    [1, 1, 2, 1, 1], // 线 17
-    [0, 0, 2, 0, 0], // 线 18
-    [2, 2, 0, 2, 2], // 线 19
-    [0, 2, 0, 2, 0], // 线 20
-    [2, 0, 2, 0, 2], // 线 21
-    [1, 0, 2, 0, 1], // 线 22
-    [1, 2, 0, 2, 1], // 线 23
-    [0, 2, 2, 2, 0], // 线 24
-    [2, 0, 0, 0, 2]  // 线 25
+    [1, 1, 1, 1, 1], [0, 0, 0, 0, 0], [2, 2, 2, 2, 2], [0, 1, 2, 1, 0], [2, 1, 0, 1, 2],
+    [0, 0, 1, 2, 2], [2, 2, 1, 0, 0], [1, 0, 0, 0, 1], [1, 2, 2, 2, 1], [1, 0, 1, 2, 1],
+    [1, 2, 1, 0, 1], [0, 1, 1, 1, 0], [2, 1, 1, 1, 2], [0, 1, 0, 1, 0], [2, 1, 2, 1, 2],
+    [1, 1, 0, 1, 1], [1, 1, 2, 1, 1], [0, 0, 2, 0, 0], [2, 2, 0, 2, 2], [0, 2, 0, 2, 0],
+    [2, 0, 2, 0, 2], [1, 0, 2, 0, 1], [1, 2, 0, 2, 1], [0, 2, 2, 2, 0], [2, 0, 0, 0, 2]
 ];
 
 let isSpinning = false;
@@ -522,16 +512,17 @@ let matrix = Array(5).fill(null).map(() => Array(3).fill(null));
 document.addEventListener("DOMContentLoaded", () => {
     updateUI();
     generateInitialMatrix();
-    setInterval(tickJackpots, 2000);
+    // 🔥 升级：每 50 毫秒高频刷新（让两位数持续滚动微增）
+    setInterval(tickJackpots, 50);
 });
 
 function getDynamicJackpots() {
     const bet = betLevels[currentBetIndex];
     return {
-        grand: jackpotBasics.grand + jackpotGrowth.grand,
-        major: jackpotBasics.major + (bet * 250) + jackpotGrowth.major, 
-        minor: bet * 50,                                                 
-        mini: bet * 10                                                   
+        grand: roundTo05(jackpotBasics.grand + jackpotGrowth.grand),
+        major: roundTo05(jackpotBasics.major + (bet * 250) + jackpotGrowth.major), 
+        minor: roundTo05(bet * 50),                                                 
+        mini: roundTo05(bet * 10)                                                   
     };
 }
 
@@ -560,9 +551,10 @@ function updateUI() {
 }
 
 function tickJackpots() {
+    // 滚屏时暂停，未滚屏时以 50ms 频率让末两位精细微涨
     if (!isSpinning) {
-        jackpotGrowth.grand += Math.random() * 0.45;
-        jackpotGrowth.major += Math.random() * 0.15;
+        jackpotGrowth.grand += Math.random() * 0.02;
+        jackpotGrowth.major += Math.random() * 0.01;
         updateUI();
     }
 }
@@ -594,7 +586,7 @@ function getRandomSymbol(sphereChance = 0.18, scatterChance = 0.045) {
         } else {
             let multipliers = [1, 2, 3, 5, 10, 20, 50];
             let mult = multipliers[Math.floor(Math.random() * multipliers.length)];
-            amt = bet * mult;
+            amt = roundTo05(bet * mult); // 确保金球内部金额干净
             display = "RM " + amt.toFixed(2);
         }
         return { type: 'sphere', visual: '⚡', amt: amt, text: display };
@@ -636,7 +628,6 @@ function createSymbolNode(sym) {
 }
 
 function clearEffects() {
-    // 清除画布线和高亮
     document.getElementById("linesCanvas").innerHTML = "";
     const symbols = document.querySelectorAll(".symbol");
     symbols.forEach(s => s.classList.remove("highlight-win"));
@@ -645,18 +636,18 @@ function clearEffects() {
 window.pressSpin = function() {
     if (isSpinning) return;
     
-    clearEffects(); // 开始时清空上一轮的连线特效
+    clearEffects(); 
     
     const bet = betLevels[currentBetIndex];
     if (balance < bet && !isHoldSpinMode && !isFreeGameMode) {
-        alert("Balance insufficient! 余额不足，请充值！");
+        alert("Balance insufficient! 余额不足！");
         return;
     }
 
     SoundManager.playSpin();
 
     if (!isHoldSpinMode && !isFreeGameMode) {
-        balance -= bet;
+        balance = roundTo05(balance - bet);
         document.getElementById("stat-win").innerText = "RM 0.00";
     } else if (isFreeGameMode && !isHoldSpinMode) {
         freeSpinsRemaining--;
@@ -666,7 +657,6 @@ window.pressSpin = function() {
     isSpinning = true;
     document.getElementById("spinBtn").disabled = true;
 
-    // 🔒 预锁定全盘最终符号命运
     let finalMatrix = Array(5).fill(null).map(() => Array(3).fill(null));
     for (let col = 0; col < 5; col++) {
         for (let row = 0; row < 3; row++) {
@@ -753,7 +743,6 @@ function stopAndEvaluate() {
             return;
         }
 
-        // 🎰 核心变化：在这里处理常规 25 线的真实判定和绘制
         calculate25LineWinnings(() => {
             proceedNextFlow();
         });
@@ -806,20 +795,14 @@ function proceedNextFlow() {
     }
 }
 
-/* ========================================================
-   🎰 核心重写：25 线连线判断与 SVG 画布绘制引擎 🎰
-======================================================== */
 function calculate25LineWinnings(onComplete) {
     let totalWin = 0;
-    let winningLinesInfo = []; // 存储所有中奖线的数据，用于画图
+    let winningLinesInfo = [];
 
     const baseBet = betLevels[currentBetIndex];
 
-    // 逐条线遍历判定
     PAYLINES_25.forEach((lineDef, lineIdx) => {
-        // 第一列的符号
         let targetSym = matrix[0][lineDef[0]];
-        // 金球和红利符号不算常规连线
         if (targetSym.type !== 'normal') return; 
 
         let matchCount = 1;
@@ -832,11 +815,9 @@ function calculate25LineWinnings(onComplete) {
             }
         }
 
-        // 3 连线及以上算中奖
         if (matchCount >= 3) {
-            // 根据连线长度，倍率逐步提高
             let mult = matchCount === 3 ? 0.5 : (matchCount === 4 ? 1.5 : 5.0);
-            let winAmt = baseBet * mult;
+            let winAmt = roundTo05(baseBet * mult); // 强行对单线赢钱做 0.05 规范
             totalWin += winAmt;
 
             winningLinesInfo.push({
@@ -847,16 +828,16 @@ function calculate25LineWinnings(onComplete) {
         }
     });
 
+    totalWin = roundTo05(totalWin); // 最终总额再次加固
+
     if (totalWin > 0) {
-        balance += totalWin;
+        balance = roundTo05(balance + totalWin);
         document.getElementById("stat-win").innerText = "RM " + totalWin.toFixed(2);
         SoundManager.playWin();
         showPopup("WIN!", "RM " + totalWin.toFixed(2));
 
-        // 🔥 调用连线高亮渲染引擎
         drawWinningLines(winningLinesInfo);
 
-        // 高亮展示 1.5 秒给玩家解压看，然后再继续下一步逻辑
         setTimeout(() => {
             clearEffects();
             onComplete();
@@ -867,19 +848,18 @@ function calculate25LineWinnings(onComplete) {
     updateUI();
 }
 
-// 动态计算 DOM 坐标并用 SVG 画出霓虹线段
 function drawWinningLines(winningLines) {
     const canvas = document.getElementById("linesCanvas");
     const machineEl = document.getElementById("slotMachine");
     const machineRect = machineEl.getBoundingClientRect();
 
+    // 各种高饱和霓虹配色
     const colors = ["#ff00ff", "#00ffff", "#ffaa00", "#00ff66", "#ff0055", "#ffff00"];
 
     winningLines.forEach((win, idx) => {
         let points = [];
         let lineColor = colors[idx % colors.length];
 
-        // 1. 高亮中奖的符号
         for (let col = 0; col < win.matchCount; col++) {
             const row = win.definition[col];
             const reelEl = document.getElementById(`reel-${col}`);
@@ -887,7 +867,6 @@ function drawWinningLines(winningLines) {
             if (symEl) symEl.classList.add("highlight-win");
         }
 
-        // 2. 收集各列坐标节点算连线中心点
         for (let col = 0; col < 5; col++) {
             const row = win.definition[col];
             const reelEl = document.getElementById(`reel-${col}`);
@@ -895,25 +874,23 @@ function drawWinningLines(winningLines) {
             
             if (symEl) {
                 const rect = symEl.getBoundingClientRect();
-                // 算出相对于 slot-machine 父容器的相对坐标中心
                 const x = (rect.left + rect.width / 2) - machineRect.left;
                 const y = (rect.top + rect.height / 2) - machineRect.top;
                 points.push(`${x},${y}`);
             }
         }
 
-        // 3. 在 SVG 绘制折线
+        // 创建 SVG 折线段
         const polyline = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
         polyline.setAttribute("points", points.join(" "));
-        polyline.setAttribute("style", `fill:none; stroke:${lineColor}; stroke-width:4; stroke-dasharray:8,4; animation: lineMove 1s linear infinite; box-shadow: 0 0 8px ${lineColor};`);
+        
+        // 🔧 关键修复：加入标准的 Webkit / CSS 动画控制，并套用滤镜级霓虹灯发光特效
+        polyline.setAttribute("style", `fill:none; stroke:${lineColor}; stroke-width:5; stroke-dasharray:10,5; animation: lineMove 0.8s linear infinite; filter: drop-shadow(0px 0px 5px ${lineColor});`);
         
         canvas.appendChild(polyline);
     });
 }
 
-/* ========================================================
-   红利游戏与弹窗基础函数
-======================================================== */
 function triggerFreeGameFeature() {
     freeSpinsRemaining = 6;
     isFreeGameMode = true;
@@ -982,13 +959,15 @@ function endHoldSpinFeature(isGrandJackpotSplit = false) {
     }
     if (isGrandJackpotSplit) {
         totalFeatureWin += currentJackpots.grand;
+        totalFeatureWin = roundTo05(totalFeatureWin);
         showPopup("⚡ GRAND JACKPOT! ⚡", "RM " + totalFeatureWin.toFixed(2));
         jackpotBasics.grand = 50000.00; jackpotGrowth.grand = 0;
     } else {
+        totalFeatureWin = roundTo05(totalFeatureWin);
         showPopup("⚡ TOTAL FEATURE WIN ⚡", "RM " + totalFeatureWin.toFixed(2));
     }
     SoundManager.playWin();
-    balance += totalFeatureWin;
+    balance = roundTo05(balance + totalFeatureWin);
     document.getElementById("stat-win").innerText = "RM " + totalFeatureWin.toFixed(2);
     isHoldSpinMode = false;
     document.getElementById("respinBanner").style.display = "none";
